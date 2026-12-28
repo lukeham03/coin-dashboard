@@ -37,6 +37,9 @@ select.jump{font:inherit;font-size:13.5px;border:1px solid var(--line);border-ra
 main{padding-bottom:60px}
 h2{font-size:19px;margin:26px 0 2px}
 h3.subh{font-size:16px;margin:22px 0 2px}
+h3.cat{font-size:17px;margin:22px 0 6px;padding:7px 12px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px}
+h3.cat.uns{border-left-color:var(--silver)}
+h4.subh{font-size:15px;margin:16px 0 2px}
 .hint{color:var(--mute);font-size:13.5px;margin:0 0 12px}
 .bestgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
 .bcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;transition:box-shadow .15s,transform .15s}
@@ -127,13 +130,20 @@ main>details{margin-top:20px;color:var(--mute);font-size:12px}pre{white-space:pr
  </section>
  <section id="rpsec">
  <h2>Reverse Proofs</h2>
- <p class="hint">NGC PF70 reverse proofs, any year (West Point and other mints). Follows the signed-by menu. Best value for each coin and size first, then by year.</p>
- <div id="rpbest"></div>
- <div id="rpyears"></div>
- <h3 class="subh">Limited editions · San Francisco (S) &amp; Philadelphia (P)</h3>
- <p class="hint">S- and P-mint reverse proofs (e.g. 2006-P, 2011-P, 2012-S, 2019-S, 2021-S). Signed or not: this list ignores the signed-by menu.</p>
+ <p class="hint">NGC PF70 reverse proofs, any year, in two lists: signed and not signed. Best value for each coin and size first, then by year.</p>
+ <h3 class="cat">Signed</h3>
+ <p class="hint">Reverse proofs with a signed label, any mint. Pick one person in the signed-by menu to see only theirs.</p>
+ <div id="rpsbest"></div>
+ <div id="rpsyears"></div>
+ <h3 class="cat uns">Not signed</h3>
+ <p class="hint">Reverse proofs without a signature. Always shown, whatever the signed-by menu says.</p>
+ <h4 class="subh">Limited editions · San Francisco (S) &amp; Philadelphia (P)</h4>
+ <p class="hint">S- and P-mint reverse proofs (e.g. 2006-P, 2011-P, 2012-S, 2019-S, 2021-S).</p>
  <div id="limbest"></div>
  <div id="limyears"></div>
+ <h4 class="subh">West Point and other mints</h4>
+ <div id="rpubest"></div>
+ <div id="rpuyears"></div>
  </section>
  <section id="ms">
  <h2>Signed MS70</h2>
@@ -243,7 +253,7 @@ document.getElementById("jump").onchange = e => {
   if(el){ el.open = true; el.scrollIntoView({behavior:"smooth",block:"start"}); }
 };
 
-function filtered(anyone){  // anyone = skip the signed-by menu (limited-edition reverse proofs)
+function filtered(anyone){  // anyone = skip the signed-by menu (reverse proofs sort signed / not signed themselves)
   return D.rows.filter(r=>(anyone||whoOK(r))&&(!S.stock||r.in_stock)&&(S.buf||r.series!=="Buffalo")
     &&(S.ebay||r.source!=="ebay")&&(S.metal==="all"||r.metal===S.metal)&&(showGone||!isGone(r)));
 }
@@ -281,17 +291,21 @@ function bestCard(r){
     <div class="cta">View listing →</div></a>`;
 }
 function draw(){
-  const rpOnly = S.who==="rp", base = filtered(), lim = filtered(true).filter(r=>r.limited);
+  const rpOnly = S.who==="rp", base = filtered();
   const main = rpOnly ? [] : base.filter(r=>r.grade!=="MS70" && !r.rp);
   const ms = rpOnly ? [] : base.filter(r=>r.grade==="MS70");
-  const rpm = base.filter(r=>r.rp && !r.limited);
+  // reverse proofs: signed (one person if the menu names one) and not signed (always shown, S/P limited editions first)
+  const rpAll = filtered(true).filter(r=>r.rp), one = S.who.startsWith("p:") ? S.who.slice(2) : null;
+  const rpSigned = rpAll.filter(r=>names(r).length && (!one || names(r).includes(one)));
+  const rpUns = rpAll.filter(r=>!names(r).length), lim = rpUns.filter(r=>r.limited), rpOther = rpUns.filter(r=>!r.limited);
   section(main, "best", "years", "");
-  section(rpm, "rpbest", "rpyears", "r", "No reverse proofs match these filters. Try “All coins” in the signed-by menu, or turn off “In stock only”.");
-  section(lim, "limbest", "limyears", "l", "No S- or P-mint reverse proofs listed right now with these filters. Try turning off “In stock only”.");
+  section(rpSigned, "rpsbest", "rpsyears", "rs", `No signed reverse proofs${one?" by "+esc(one):""} with these filters. Try turning off “In stock only”.`);
+  section(lim, "limbest", "limyears", "l", "No unsigned S- or P-mint reverse proofs listed right now with these filters. Try turning off “In stock only”.");
+  section(rpOther, "rpubest", "rpuyears", "ru", "No unsigned West Point reverse proofs with these filters. Try turning off “In stock only”.");
   section(ms, "msbest", "msyears", "m");
   document.getElementById("mainsec").hidden = rpOnly;
   document.getElementById("ms").hidden = rpOnly;
-  const every = [...main, ...rpm, ...lim, ...ms];
+  const every = [...main, ...rpSigned, ...rpUns, ...ms];
   const nGone = D.rows.filter(isGone).length, gn = document.getElementById("gonenote");
   gn.hidden = !nGone;
   gn.innerHTML = nGone ? `${nGone} eBay listing${nGone>1?"s":""} you marked sold / ended ${nGone>1?"are":"is"} hidden on this device. `
