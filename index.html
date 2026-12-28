@@ -68,6 +68,10 @@ details.yr>summary::-webkit-details-marker{display:none}
 .b.warn{background:var(--warnbg);color:var(--warnink);font-weight:600}
 .b.ebay{background:var(--badbg);color:var(--badink);font-weight:650}
 .b.oos{background:#ececec;color:#555;font-weight:600}
+.gone{font:inherit;font-size:11.5px;line-height:1.5;padding:1px 9px;border-radius:999px;border:1px solid #cfcfcf;background:#fff;color:#444;cursor:pointer;white-space:nowrap}
+.gone:hover{border-color:#888;color:#111}
+.lst.ended{opacity:.45}
+#gonenote{margin:14px 0 0}#gonenote a{color:var(--link);cursor:pointer;text-decoration:underline}
 .nums{text-align:right;min-width:170px}
 .price{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .pct{font-size:14px;font-weight:650}.pct small{font-weight:400;color:var(--mute)}
@@ -111,6 +115,7 @@ main>details{margin-top:20px;color:var(--mute);font-size:12px}pre{white-space:pr
  <span class="count" id="count"></span>
 </div></nav>
 <main class="wrap">
+ <p class="hint" id="gonenote" hidden></p>
  <h2>Best value now</h2>
  <p class="hint">Lowest premium over spot for each coin and size, any year, in stock only.</p>
  <div id="best"></div>
@@ -137,11 +142,38 @@ const signed = v => v==null ? "–" : (v<0?"−":"+")+money(Math.abs(v));
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dot = m => `<span class="dot" style="background:${MCOL[m]||"#ccc"}"></span>`;
 const prodIdx = p => { const i=ORDER.indexOf(p); return i<0?99:i; };
-const good = r => r.in_stock && r.premium_pct!=null && r.flag!=="placeholder price";
+const good = r => r.in_stock && r.premium_pct!=null && r.flag!=="placeholder price" && !isGone(r);
 
 let S = {who:"signed", stock:true, buf:false, ebay:true, metal:"all", closed:[]};
 try { Object.assign(S, JSON.parse(localStorage.coinUI||"{}")); } catch(e) {}
 const save = () => { try { localStorage.coinUI = JSON.stringify(S); } catch(e) {} };
+
+// eBay listings the viewer checked and marked sold / ended: hidden on this device only
+// (listing url -> time marked; forgotten after 30 days, by then the alert has aged off the page)
+let GONE = {}, showGone = false;
+try { GONE = JSON.parse(localStorage.coinGone||"{}") || {}; } catch(e) {}
+Object.keys(GONE).forEach(u=>{ if(!(Date.now()-GONE[u] < 30*864e5)) delete GONE[u]; });
+const saveGone = () => { try { localStorage.coinGone = JSON.stringify(GONE); } catch(e) {} };
+const isGone = r => r.source==="ebay" && GONE.hasOwnProperty(r.url);
+const goneBtn = (r, tag) => {
+  const g = isGone(r), attrs = tag==="span" ? 'role="button" tabindex="0"' : 'type="button"';
+  const tip = g ? "Show this listing again" : "You opened it on eBay and it sold or ended: hide it on this device";
+  return `<${tag} class="gone" ${attrs} data-gone="${esc(r.url)}" title="${tip}">${g?"↺ Unhide":"✕ Sold / ended"}</${tag}>`;
+};
+function markGone(el){
+  const u = el.dataset.gone;
+  if(GONE.hasOwnProperty(u)) delete GONE[u]; else GONE[u] = Date.now();
+  saveGone(); draw();
+}
+document.addEventListener("click", e=>{
+  const g = e.target.closest("[data-gone]");
+  if(g){ e.preventDefault(); markGone(g); return; }
+  if(e.target.closest("[data-act=showgone]")){ e.preventDefault(); showGone = !showGone; draw(); }
+});
+document.addEventListener("keydown", e=>{
+  const g = e.target.closest && e.target.closest("span[data-gone]");
+  if(g && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); markGone(g); }
+});
 
 // header
 (function(){
@@ -200,7 +232,7 @@ document.getElementById("jump").onchange = e => {
 
 function filtered(){
   return D.rows.filter(r=>whoOK(r)&&(!S.stock||r.in_stock)&&(S.buf||r.series!=="Buffalo")
-    &&(S.ebay||r.source!=="ebay")&&(S.metal==="all"||r.metal===S.metal));
+    &&(S.ebay||r.source!=="ebay")&&(S.metal==="all"||r.metal===S.metal)&&(showGone||!isGone(r)));
 }
 function badges(r,isBest){
   let h = "";
@@ -213,17 +245,18 @@ function badges(r,isBest){
 }
 function listing(r,isBest){
   const img = r.image ? `<img loading="lazy" src="${esc(r.image)}" alt="">` : `<span class="noimg"></span>`;
-  return `<article class="lst ${isBest?"best":""} ${r.in_stock?"":"oos"}">
+  return `<article class="lst ${isBest?"best":""} ${r.in_stock?"":"oos"} ${isGone(r)?"ended":""}">
     <a class="ph" href="${esc(r.url)}" target="_blank" rel="noopener">${img}</a>
     <div><a class="ttl" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>
-      <div class="meta">${esc(r.dealer)}</div><div class="badges">${badges(r,isBest)}</div></div>
+      <div class="meta">${esc(r.dealer)}</div><div class="badges">${badges(r,isBest)}${r.source==="ebay"?goneBtn(r,"button"):""}</div></div>
     <div class="nums"><div class="price">${money(r.price)}</div>
       <div class="pct">${r.premium_pct==null?"–":`${signed(r.premium)} · ${r.premium_pct}%`} <small>over spot</small></div>
       <div class="det">Melt ${money(r.melt)}${r.oz!==1&&r.per_oz?` · ${money(r.per_oz)}/oz`:""}</div></div>
   </article>`;
 }
 function bestCard(r){
-  const extra = (r.source==="ebay"?`<span class="b ebay">⚠️* eBay</span> `:"") + (r.flag?`<span class="b warn">⚠ ${esc(cap(r.flag))}</span>`:"");
+  const extra = (r.source==="ebay"?`<span class="b ebay">⚠️* eBay</span> `:"") + (r.flag?`<span class="b warn">⚠ ${esc(cap(r.flag))}</span>`:"")
+    + (r.source==="ebay"?" "+goneBtn(r,"span"):"");
   return `<a class="bcard" href="${esc(r.url)}" target="_blank" rel="noopener">
     <div class="bhead">${dot(r.metal)}${esc(r.product)}</div>
     <div class="bimg">${r.image?`<img loading="lazy" src="${esc(r.image)}" alt="">`:""}</div>
@@ -239,6 +272,10 @@ function draw(){
   section(every.filter(r=>r.grade!=="MS70"), "best", "years", "");
   section(ms, "msbest", "msyears", "m");
   document.getElementById("ms").hidden = S.who==="rp";
+  const nGone = D.rows.filter(isGone).length, gn = document.getElementById("gonenote");
+  gn.hidden = !nGone;
+  gn.innerHTML = nGone ? `${nGone} eBay listing${nGone>1?"s":""} you marked sold / ended ${nGone>1?"are":"is"} hidden on this device. `
+    + `<a href="#" data-act="showgone">${showGone?"Hide again":"Show"}</a>` : "";
   const dealers = new Set(every.map(r=>r.dealer));
   document.getElementById("count").textContent = `${every.length} listing${every.length===1?"":"s"} · ${dealers.size} seller${dealers.size===1?"":"s"}`;
   document.querySelectorAll("details.yr").forEach(d=>d.addEventListener("toggle",()=>{
