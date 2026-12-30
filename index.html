@@ -123,13 +123,19 @@ main>details{margin-top:20px;color:var(--mute);font-size:12px}pre{white-space:pr
  <p class="hint" id="gonenote" hidden></p>
  <section id="mainsec">
  <h2>Best value now</h2>
- <p class="hint">Lowest premium over spot for each coin and size, any year, in stock only. Reverse proofs have their own section below.</p>
+ <p class="hint">Lowest premium over spot for each coin and size, in stock only. 2026 coins and reverse proofs have their own sections below.</p>
  <div id="best"></div>
  <section id="y26sec">
- <h2>2026 · America’s 250th</h2>
- <p class="hint">Every 2026 coin: NGC PF70 proofs signed or not (including reverse proofs), plus signed MS70 / Enhanced Uncirculated. Many carry 250th anniversary or 1776–2026 labels. They also appear in their usual sections.</p>
- <div id="n26best"></div>
- <div id="n26years"></div>
+ <h2>2026 coins</h2>
+ <p class="hint">All of this year’s coins are here (and only here): NGC PF70 proofs plus signed MS70 / Enhanced Uncirculated. Many 2026 coins mark America’s 250th birthday, so their labels say “250th Anniversary” or carry the 1776–2026 dual date; that is the same year, not a separate one. 2026 reverse proofs are in the Reverse Proofs section.</p>
+ <h3 class="cat" id="y26shead">Signed</h3>
+ <div id="n26sbest"></div>
+ <div id="n26syears"></div>
+ <div id="y26uns">
+ <h3 class="cat uns">Not signed</h3>
+ <div id="n26ubest"></div>
+ <div id="n26uyears"></div>
+ </div>
  </section>
  <h2>By year</h2>
  <p class="hint">Tap a year to open or close it. The green row in each group is its best value.</p>
@@ -299,17 +305,23 @@ function bestCard(r){
 }
 function draw(){
   const rpOnly = S.who==="rp", base = filtered();
-  const main = rpOnly ? [] : base.filter(r=>r.grade!=="MS70" && !r.rp);
-  const ms = rpOnly ? [] : base.filter(r=>r.grade==="MS70");
+  const main = rpOnly ? [] : base.filter(r=>r.grade!=="MS70" && !r.rp && r.year!==2026);  // 2026 has its own section
+  const ms = rpOnly ? [] : base.filter(r=>r.grade==="MS70" && r.year!==2026);
   // reverse proofs: signed (one person if the menu names one) and not signed (always shown, S/P limited editions first)
   const rpAll = filtered(true).filter(r=>r.rp), one = S.who.startsWith("p:") ? S.who.slice(2) : null;
   const rpSigned = rpAll.filter(r=>names(r).length && (!one || names(r).includes(one)));
   const rpUns = rpAll.filter(r=>!names(r).length), lim = rpUns.filter(r=>r.limited), rpOther = rpUns.filter(r=>!r.limited);
   section(main, "best", "years", "");
-  // 2026 (America's 250th): every coin from the year: PF70 signed or not, plus signed MS70 / Enhanced Uncirculated
-  const y26 = rpOnly ? [] : filtered(true).filter(r=>r.year===2026);
-  section(y26, "n26best", "n26years", "n", "No 2026 coins match these filters. Try turning off “In stock only”, or turn on Gold Buffalo.");
-  if(y26.length) document.getElementById("jump").insertAdjacentHTML("beforeend", `<option value="26sec">★ 2026 · America’s 250th</option>`);
+  // 2026: the only home for this year's coins (not reverse proofs). Signed follows the signed-by menu;
+  // "Not signed" shows unless the menu names one person (picking "Moy signed" must not show unsigned coins)
+  const y26all = rpOnly ? [] : filtered(true).filter(r=>r.year===2026 && !r.rp);
+  const y26 = y26all.filter(r=>names(r).length ? (!one || names(r).includes(one)) : !one);
+  const y26s = y26.filter(r=>names(r).length), y26u = y26.filter(r=>!names(r).length);
+  document.getElementById("y26shead").textContent = one ? (one==="Other" ? "Signed by other signers" : `Signed by ${one}`) : "Signed";
+  section(y26s, "n26sbest", "n26syears", "ns", `No signed 2026 coins${one?" by "+esc(one):""} with these filters. Try turning off “In stock only”, or turn on Gold Buffalo.`);
+  section(y26u, "n26ubest", "n26uyears", "nu", "No unsigned 2026 coins with these filters. Try turning off “In stock only”, or turn on Gold Buffalo.");
+  document.getElementById("y26uns").hidden = !!one;
+  if(!rpOnly) document.getElementById("jump").querySelector("option").insertAdjacentHTML("afterend", `<option value="26sec">2026 coins</option>`);
   section(rpSigned, "rpsbest", "rpsyears", "rs", `No signed reverse proofs${one?" by "+esc(one):""} with these filters. Try turning off “In stock only”.`);
   section(lim, "limbest", "limyears", "l", "No unsigned S- or P-mint reverse proofs listed right now with these filters. Try turning off “In stock only”.");
   section(rpOther, "rpubest", "rpuyears", "ru", "No unsigned West Point reverse proofs with these filters. Try turning off “In stock only”.");
